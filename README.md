@@ -22,6 +22,21 @@ flutter build web --release
 
 Los archivos compilados quedan en `build/web`.
 
+## Despliegue automático en GitHub Pages
+
+El workflow de GitHub Actions publica la aplicación en [https://luisSuarez89.github.io/N-tida/](https://luisSuarez89.github.io/N-tida/) después de cada push a la rama `main`. Antes de desplegar, instala Flutter estable 3.41.5, obtiene las dependencias, ejecuta `flutter analyze` y `flutter test`, y compila en modo release con la ruta base `/N-tida/`. Si falla una comprobación o la compilación, no se publica el artefacto.
+
+También puedes iniciar un despliegue manual desde **Actions** → **Deploy Flutter Web to GitHub Pages** → **Run workflow**, seleccionando la rama `main`.
+
+Para el primer despliegue, el propietario debe habilitar Pages en GitHub:
+
+1. Ir a **Settings** del repositorio.
+2. Entrar en **Pages**.
+3. En **Build and deployment**, seleccionar **Source: GitHub Actions**.
+4. Guardar los cambios.
+
+El resultado y los logs de cada ejecución se consultan en la pestaña **Actions** del repositorio. El despliegue publicado también aparece en **Settings** → **Pages** → **Visit site**.
+
 ## Probar el flujo
 
 1. En el acceso puedes usar `hola@nitida.co` / `aseo2026` o cualquier correo y contraseña válidos.
