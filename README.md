@@ -41,14 +41,14 @@ El resultado y los logs de cada ejecución se consultan en la pestaña **Actions
 
 1. En el acceso puedes usar `hola@nitida.co` / `aseo2026` o cualquier correo y contraseña válidos.
 2. También puedes crear una cuenta de demostración desde **Regístrate**.
-3. En **Solicitar servicio**, completa los datos del inmueble y la programación; la disponibilidad y el valor quedan pendientes de confirmación manual.
+3. En **Mi perfil**, agrega tantos inmuebles como necesites. Después, en **Solicitar servicio**, selecciona uno de la lista y completa la programación; la disponibilidad y el valor quedan pendientes de confirmación manual.
 4. En **Mis servicios**, consulta el detalle, solicita una nueva fecha u horario o pide la cancelación. Los servicios no se eliminan directamente.
-5. Las solicitudes se guardan en el almacenamiento local del navegador/dispositivo. El perfil de demostración dura hasta cerrar sesión.
+5. Las solicitudes e inmuebles se guardan en el almacenamiento local del navegador/dispositivo; los inmuebles se asocian al correo de la cuenta. El perfil de demostración dura hasta cerrar sesión.
 
 ## Estructura
 
 - `lib/core`: nombre de marca y tema Material 3.
-- `lib/models`: perfil y solicitud de servicio.
+- `lib/models`: perfil, inmueble y solicitud de servicio.
 - `lib/data/app_controller.dart`: estado local y persistencia, preparado para sustituirlo por un repositorio conectado a backend.
 - `lib/features/auth`: acceso, registro y recuperación simulada.
 - `lib/features/customer`: inicio, navegación adaptativa y perfil.

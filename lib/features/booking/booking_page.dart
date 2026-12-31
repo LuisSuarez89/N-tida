@@ -1,17 +1,23 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_theme.dart';
+import '../../data/app_controller.dart';
+import '../../models/property.dart';
 import '../../models/service_request.dart';
 
 class BookingPage extends StatefulWidget {
   const BookingPage({
+    required this.controller,
     required this.onSubmit,
     required this.onCompleted,
+    required this.onAddProperty,
     super.key,
   });
 
+  final AppController controller;
   final Future<void> Function(ServiceRequest request) onSubmit;
   final VoidCallback onCompleted;
+  final VoidCallback onAddProperty;
 
   @override
   State<BookingPage> createState() => _BookingPageState();
@@ -19,10 +25,6 @@ class BookingPage extends StatefulWidget {
 
 class _BookingPageState extends State<BookingPage> {
   final _formKey = GlobalKey<FormState>();
-  final _address = TextEditingController();
-  final _addressDetails = TextEditingController();
-  final _city = TextEditingController(text: 'Bogotá');
-  final _area = TextEditingController();
   final _instructions = TextEditingController();
   final _observations = TextEditingController();
   final _accessInfo = TextEditingController();
@@ -42,25 +44,17 @@ class _BookingPageState extends State<BookingPage> {
     '1:00 p. m.',
     '2:00 p. m.',
   ];
-  static const _propertyTypes = ['Apartamento', 'Casa', 'Estudio', 'Otro'];
-
   String _serviceType = _services.first;
-  String _propertyType = _propertyTypes.first;
+  String? _selectedPropertyId;
   String _time = _timeSlots.first;
   DateTime _date = DateUtils.dateOnly(
     DateTime.now(),
   ).add(const Duration(days: 2));
-  int _bedrooms = 2;
-  int _bathrooms = 1;
   int _duration = 4;
   bool _loading = false;
 
   @override
   void dispose() {
-    _address.dispose();
-    _addressDetails.dispose();
-    _city.dispose();
-    _area.dispose();
     _instructions.dispose();
     _observations.dispose();
     _accessInfo.dispose();
@@ -68,7 +62,19 @@ class _BookingPageState extends State<BookingPage> {
   }
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: widget.controller,
+    builder: (context, _) {
+      final properties = widget.controller.properties;
+      Property? selectedProperty;
+      for (final property in properties) {
+        if (property.id == _selectedPropertyId) {
+          selectedProperty = property;
+          break;
+        }
+      }
+      selectedProperty ??= properties.isEmpty ? null : properties.first;
+      return SingleChildScrollView(
     padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
     child: Center(
       child: ConstrainedBox(
@@ -127,104 +133,52 @@ class _BookingPageState extends State<BookingPage> {
                         context,
                         number: '02',
                         title: 'Información del inmueble',
-                        subtitle: '¿Dónde y cómo es el espacio?',
-                        child: Column(
-                          children: [
-                            _textField(
-                              _address,
-                              'Dirección',
-                              validator: _required,
-                              prefixIcon: Icons.location_on_outlined,
-                            ),
-                            const SizedBox(height: 13),
-                            _textField(
-                              _addressDetails,
-                              'Complemento (apto, torre, interior)',
-                            ),
-                            const SizedBox(height: 13),
-                            _textField(
-                              _city,
-                              'Ciudad o municipio',
-                              validator: _required,
-                              prefixIcon: Icons.location_city_outlined,
-                            ),
-                            const SizedBox(height: 13),
-                            LayoutBuilder(
-                              builder: (context, rowConstraints) {
-                                final compact = rowConstraints.maxWidth < 480;
-                                final property =
-                                    DropdownButtonFormField<String>(
-                                      initialValue: _propertyType,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Tipo de inmueble',
+                        subtitle: 'Selecciona uno de tus inmuebles guardados.',
+                        child: properties.isEmpty
+                            ? Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Aún no tienes inmuebles guardados.',
+                                    style: TextStyle(color: AppTheme.muted),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  OutlinedButton.icon(
+                                    onPressed: widget.onAddProperty,
+                                    icon: const Icon(Icons.add),
+                                    label: const Text('Agregar inmueble'),
+                                  ),
+                                ],
+                              )
+                            : Column(
+                                children: [
+                                  DropdownButtonFormField<String>(
+                                    initialValue: selectedProperty!.id,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Inmueble',
+                                      prefixIcon: Icon(
+                                        Icons.home_work_outlined,
                                       ),
-                                      items: _propertyTypes
-                                          .map(
-                                            (type) => DropdownMenuItem(
-                                              value: type,
-                                              child: Text(type),
+                                    ),
+                                    items: properties
+                                        .map(
+                                          (property) => DropdownMenuItem(
+                                            value: property.id,
+                                            child: Text(
+                                              property.name,
+                                              overflow: TextOverflow.ellipsis,
                                             ),
-                                          )
-                                          .toList(),
-                                      onChanged: (value) => setState(
-                                        () => _propertyType = value!,
-                                      ),
-                                    );
-                                final area = _textField(
-                                  _area,
-                                  'Área aproximada (m²)',
-                                  validator: (value) {
-                                    if (value == null || value.trim().isEmpty) {
-                                      return 'Obligatorio';
-                                    }
-                                    final number = int.tryParse(value.trim());
-                                    return number != null && number > 0
-                                        ? null
-                                        : 'Ingresa un área válida';
-                                  },
-                                  keyboardType: TextInputType.number,
-                                );
-                                return compact
-                                    ? Column(
-                                        children: [
-                                          property,
-                                          const SizedBox(height: 13),
-                                          area,
-                                        ],
-                                      )
-                                    : Row(
-                                        children: [
-                                          Expanded(child: property),
-                                          const SizedBox(width: 12),
-                                          Expanded(child: area),
-                                        ],
-                                      );
-                              },
-                            ),
-                            const SizedBox(height: 13),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _countDropdown(
-                                    label: 'Habitaciones',
-                                    value: _bedrooms,
-                                    onChanged: (value) =>
-                                        setState(() => _bedrooms = value!),
+                                          ),
+                                        )
+                                        .toList(),
+                                    onChanged: (value) => setState(
+                                      () => _selectedPropertyId = value,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: _countDropdown(
-                                    label: 'Baños',
-                                    value: _bathrooms,
-                                    onChanged: (value) =>
-                                        setState(() => _bathrooms = value!),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                                  const SizedBox(height: 13),
+                                  _propertyDetails(selectedProperty),
+                                ],
+                              ),
                       ),
                       const SizedBox(height: 16),
                       _section(
@@ -344,13 +298,15 @@ class _BookingPageState extends State<BookingPage> {
                       ),
                       if (!wide) ...[
                         const SizedBox(height: 16),
-                        _summary(context),
+                        _summary(context, selectedProperty),
                       ],
                       const SizedBox(height: 16),
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton.icon(
-                          onPressed: _loading ? null : _submit,
+                          onPressed: _loading || selectedProperty == null
+                              ? null
+                              : () => _submit(selectedProperty!),
                           icon: _loading
                               ? const SizedBox(
                                   width: 18,
@@ -387,7 +343,7 @@ class _BookingPageState extends State<BookingPage> {
                       flex: 3,
                       child: Padding(
                         padding: const EdgeInsets.only(top: 0),
-                        child: _summary(context),
+                        child: _summary(context, selectedProperty),
                       ),
                     ),
                   ],
@@ -398,6 +354,8 @@ class _BookingPageState extends State<BookingPage> {
         ),
       ),
     ),
+  );
+    },
   );
 
   Widget _section(
@@ -464,7 +422,33 @@ class _BookingPageState extends State<BookingPage> {
     ),
   );
 
-  Widget _summary(BuildContext context) => Card(
+  Widget _propertyDetails(Property property) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: AppTheme.mint,
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          property.addressDetails.isEmpty
+              ? '${property.address}, ${property.city}'
+              : '${property.address}, ${property.addressDetails}, ${property.city}',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          '${property.propertyType} · ${property.area} m² · '
+          '${property.bedrooms} habitaciones · ${property.bathrooms} baños',
+          style: const TextStyle(color: AppTheme.muted, fontSize: 12),
+        ),
+      ],
+    ),
+  );
+
+  Widget _summary(BuildContext context, Property? property) => Card(
     child: Padding(
       padding: const EdgeInsets.all(21),
       child: Column(
@@ -483,15 +467,11 @@ class _BookingPageState extends State<BookingPage> {
           const SizedBox(height: 18),
           _summaryLine('Servicio', _serviceType),
           _summaryLine(
-            'Dirección',
-            _address.text.trim().isEmpty
-                ? 'Por completar'
-                : _address.text.trim(),
+            'Inmueble',
+            property?.name ?? 'Por seleccionar',
           ),
-          _summaryLine(
-            'Ciudad',
-            _city.text.trim().isEmpty ? 'Por completar' : _city.text.trim(),
-          ),
+          if (property != null)
+            _summaryLine('Dirección', '${property.address}, ${property.city}'),
           _summaryLine('Fecha', _formatDate(context, _date)),
           _summaryLine('Horario', _time),
           _summaryLine('Duración', '$_duration horas aprox.'),
@@ -525,45 +505,22 @@ class _BookingPageState extends State<BookingPage> {
     ),
   );
 
-  Widget _countDropdown({
-    required String label,
-    required int value,
-    required ValueChanged<int?> onChanged,
-  }) => DropdownButtonFormField<int>(
-    initialValue: value,
-    decoration: InputDecoration(labelText: label),
-    items: List.generate(8, (index) => index + 1)
-        .map((count) => DropdownMenuItem(value: count, child: Text('$count')))
-        .toList(),
-    onChanged: onChanged,
-  );
-
   Widget _textField(
     TextEditingController controller,
     String label, {
-    String? Function(String?)? validator,
-    TextInputType? keyboardType,
-    IconData? prefixIcon,
     String? hint,
     int maxLines = 1,
   }) => TextFormField(
     controller: controller,
-    validator: validator,
-    keyboardType: keyboardType,
     maxLines: maxLines,
     textCapitalization: TextCapitalization.sentences,
     onChanged: (_) => setState(() {}),
     decoration: InputDecoration(
       labelText: label,
       hintText: hint,
-      prefixIcon: prefixIcon == null ? null : Icon(prefixIcon),
       alignLabelWithHint: maxLines > 1,
     ),
   );
-
-  String? _required(String? value) => value == null || value.trim().isEmpty
-      ? 'Este campo es obligatorio'
-      : null;
 
   Future<void> _selectDate() async {
     final today = DateUtils.dateOnly(DateTime.now());
@@ -582,19 +539,19 @@ class _BookingPageState extends State<BookingPage> {
   String _formatDate(BuildContext context, DateTime date) =>
       MaterialLocalizations.of(context).formatMediumDate(date);
 
-  Future<void> _submit() async {
+  Future<void> _submit(Property property) async {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     final request = ServiceRequest(
       id: 'NT-${DateTime.now().millisecondsSinceEpoch}',
       type: _serviceType,
-      address: _address.text.trim(),
-      addressDetails: _addressDetails.text.trim(),
-      city: _city.text.trim(),
-      propertyType: _propertyType,
-      area: int.parse(_area.text.trim()),
-      bedrooms: _bedrooms,
-      bathrooms: _bathrooms,
+      address: property.address,
+      addressDetails: property.addressDetails,
+      city: property.city,
+      propertyType: property.propertyType,
+      area: property.area,
+      bedrooms: property.bedrooms,
+      bathrooms: property.bathrooms,
       date: _date,
       time: _time,
       duration: _duration,

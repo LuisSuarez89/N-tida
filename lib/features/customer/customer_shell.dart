@@ -6,6 +6,7 @@ import '../../data/app_controller.dart';
 import '../../models/service_request.dart';
 import '../booking/booking_page.dart';
 import '../services/services_page.dart';
+import 'property_form_dialog.dart';
 
 class CustomerShell extends StatefulWidget {
   const CustomerShell({required this.controller, super.key});
@@ -202,10 +203,12 @@ class _CustomerShellState extends State<CustomerShell> {
       onServices: () => setState(() => _selectedIndex = 2),
     ),
     1 => BookingPage(
+      controller: widget.controller,
       onSubmit: (request) async {
         await widget.controller.addRequest(request);
       },
       onCompleted: () => setState(() => _selectedIndex = 2),
+      onAddProperty: () => setState(() => _selectedIndex = 3),
     ),
     2 => ServicesPage(controller: widget.controller),
     _ => _ProfilePage(
@@ -691,9 +694,11 @@ class _ProfilePage extends StatelessWidget {
   final VoidCallback onSignOut;
 
   @override
-  Widget build(BuildContext context) {
-    final user = controller.currentUser!;
-    return SingleChildScrollView(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: controller,
+    builder: (context, _) {
+      final user = controller.currentUser!;
+      return SingleChildScrollView(
       padding: const EdgeInsets.all(28),
       child: Center(
         child: ConstrainedBox(
@@ -765,6 +770,69 @@ class _ProfilePage extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Mis inmuebles',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: () => showDialog<void>(
+                              context: context,
+                              builder: (_) => PropertyFormDialog(
+                                onSave: controller.addProperty,
+                              ),
+                            ),
+                            icon: const Icon(Icons.add),
+                            label: const Text('Agregar'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      if (controller.properties.isEmpty)
+                        const Text(
+                          'Agrega tus inmuebles para seleccionarlos al solicitar un servicio.',
+                          style: TextStyle(color: AppTheme.muted),
+                        )
+                      else
+                        for (final property in controller.properties)
+                          ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(
+                              Icons.home_work_outlined,
+                              color: AppTheme.forest,
+                            ),
+                            title: Text(property.name),
+                            subtitle: Text(
+                              '${property.address}, ${property.city}\n'
+                              '${property.propertyType} · ${property.area} m² · '
+                              '${property.bedrooms} habitaciones · '
+                              '${property.bathrooms} baños',
+                            ),
+                            isThreeLine: true,
+                            trailing: IconButton(
+                              tooltip: 'Eliminar inmueble',
+                              onPressed: () => _removeProperty(
+                                context,
+                                property.id,
+                              ),
+                              icon: const Icon(Icons.delete_outline),
+                            ),
+                          ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Card(
                 child: ListTile(
                   leading: const Icon(
                     Icons.lock_outline,
@@ -787,6 +855,38 @@ class _ProfilePage extends StatelessWidget {
         ),
       ),
     );
+    },
+  );
+
+  Future<void> _removeProperty(BuildContext context, String id) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Eliminar inmueble'),
+        content: const Text(
+          '¿Quieres eliminar este inmueble de tu perfil?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await controller.removeProperty(id);
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo eliminar el inmueble: $error')),
+      );
+    }
   }
 }
 

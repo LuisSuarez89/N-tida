@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/property.dart';
 import '../models/service_request.dart';
 import '../models/user_profile.dart';
 
@@ -10,9 +11,11 @@ class AppController extends ChangeNotifier {
   AppController._(this._preferences, this.requests);
 
   static const _requestsKey = 'nitida_service_requests';
+  static const _propertiesKeyPrefix = 'nitida_properties_';
 
   final SharedPreferences _preferences;
   final List<ServiceRequest> requests;
+  List<Property> properties = [];
   UserProfile? currentUser;
 
   static Future<AppController> create() async {
@@ -40,16 +43,53 @@ class AppController extends ChangeNotifier {
       lastName: '',
       email: normalized,
     );
+    properties = _loadProperties(_propertiesKey(normalized));
     notifyListeners();
   }
 
   void register(UserProfile user) {
     currentUser = user;
+    properties = _loadProperties(_propertiesKey(user.email));
     notifyListeners();
   }
 
   void signOut() {
     currentUser = null;
+    properties = [];
+    notifyListeners();
+  }
+
+  Future<void> addProperty(Property property) async {
+    final email = currentUser?.email;
+    if (email == null) {
+      throw StateError('Debes iniciar sesión para agregar un inmueble.');
+    }
+    properties.add(property);
+    try {
+      await _saveProperties(_propertiesKey(email));
+    } catch (_) {
+      properties.remove(property);
+      rethrow;
+    }
+    notifyListeners();
+  }
+
+  Future<void> removeProperty(String id) async {
+    final email = currentUser?.email;
+    if (email == null) {
+      throw StateError('Debes iniciar sesión para eliminar un inmueble.');
+    }
+    final index = properties.indexWhere((property) => property.id == id);
+    if (index == -1) {
+      throw StateError('No se encontró el inmueble $id.');
+    }
+    final removed = properties.removeAt(index);
+    try {
+      await _saveProperties(_propertiesKey(email));
+    } catch (_) {
+      properties.insert(index, removed);
+      rethrow;
+    }
     notifyListeners();
   }
 
@@ -86,6 +126,24 @@ class AppController extends ChangeNotifier {
       jsonEncode(requests.map((request) => request.toJson()).toList()),
     );
   }
+
+  List<Property> _loadProperties(String email) {
+    final stored = _preferences.getString(email);
+    if (stored == null) return [];
+    return (jsonDecode(stored) as List<dynamic>)
+        .map((item) => Property.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<void> _saveProperties(String email) async {
+    await _preferences.setString(
+      email,
+      jsonEncode(properties.map((property) => property.toJson()).toList()),
+    );
+  }
+
+  String _propertiesKey(String email) =>
+      '$_propertiesKeyPrefix${email.trim().toLowerCase()}';
 
   static String _capitalize(String value) =>
       value.isEmpty ? value : '${value[0].toUpperCase()}${value.substring(1)}';
